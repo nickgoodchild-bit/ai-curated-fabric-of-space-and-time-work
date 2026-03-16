@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technicolor Fractal Wave Grid</title>
+<style>
+  body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+    color: white;
+    font-family: sans-serif;
+  }
+  #controls {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: rgba(0,0,0,0.6);
+    padding: 10px;
+    border-radius: 8px;
+  }
+  label { display: block; margin-top: 5px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="controls">
+  <label>Amplitude <input type="range" id="amp" min="1" max="100" value="30"></label>
+  <label>Frequency <input type="range" id="freq" min="0.1" max="5" step="0.1" value="1"></label>
+  <label>Wavelength <input type="range" id="waveLen" min="10" max="200" value="50"></label>
+  <label>Color Mode
+    <select id="colorMode">
+      <option value="nebula">Nebula</option>
+      <option value="galaxy">Galaxy</option>
+      <option value="cymatic">Cymatic</option>
+    </select>
+  </label>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+// Toolbar controls
+const ampSlider = document.getElementById('amp');
+const freqSlider = document.getElementById('freq');
+const waveLenSlider = document.getElementById('waveLen');
+const colorModeSelect = document.getElementById('colorMode');
+
+// Wave object
+class Wave {
+  constructor(x1, y1, x2, y2) {
+    this.x1 = x1; this.y1 = y1;
+    this.x2 = x2; this.y2 = y2;
+    this.phase = Math.random() * Math.PI * 2;
+    this.speed = 0.01 + Math.random() * 0.02;
+    this.color = `hsl(${Math.random()*360},100%,60%)`;
+  }
+  draw(t) {
+    const amp = parseFloat(ampSlider.value);
+    const freq = parseFloat(freqSlider.value);
+    const waveLen = parseFloat(waveLenSlider.value);
+
+    ctx.beginPath();
+    ctx.strokeStyle = this.getColor(t);
+    ctx.lineWidth = 1.5;
+
+    const steps = 50;
+    for (let i = 0; i <= steps; i++) {
+      const p = i / steps;
+      const x = this.x1 + (this.x2 - this.x1) * p;
+      const y = this.y1 + (this.y2 - this.y1) * p;
+      const offset = Math.sin(p * waveLen + t * freq + this.phase) * amp;
+      const nx = x + offset * Math.cos(Math.PI/2);
+      const ny = y + offset * Math.sin(Math.PI/2);
+      if (i === 0) ctx.moveTo(nx, ny);
+      else ctx.lineTo(nx, ny);
+    }
+    ctx.stroke();
+  }
+  getColor(t) {
+    const mode = colorModeSelect.value;
+    if (mode === 'nebula') {
+      return `hsl(${(t*20 + this.phase*50) % 360}, 80%, 60%)`;
+    } else if (mode === 'galaxy') {
+      return `rgb(${128+127*Math.sin(t+this.phase)}, ${128+127*Math.sin(t*0.5)}, ${255})`;
+    } else if (mode === 'cymatic') {
+      return `hsl(${(Math.sin(t+this.phase)*180+180)%360}, 100%, 50%)`;
+    }
+    return this.color;
+  }
+}
+
+// Generate mirrored fractal points
+function generateFractalPoints(cx, cy, radius, count, rotation) {
+  const points = [];
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + rotation;
+    const r = radius * (0.5 + 0.5 * Math.sin(i * 0.3 + rotation));
+    points.push({
+      x: cx + Math.cos(angle) * r,
+      y: cy + Math.sin(angle) * r
+    });
+  }
+  return points;
+}
+
+let waves = [];
+let rotation = 0;
+
+function init() {
+  waves = [];
+  const leftPoints = generateFractalPoints(w/4, h/2, 200, 100, rotation);
+  const rightPoints = generateFractalPoints(3*w/4, h/2, 200, 100, -rotation);
+  for (let i = 0; i < leftPoints.length; i++) {
+    waves.push(new Wave(leftPoints[i].x, leftPoints[i].y, rightPoints[i].x, rightPoints[i].y));
+  }
+}
+
+function animate(t) {
+  ctx.clearRect(0, 0, w, h);
+  rotation += 0.002; // inward rotation
+  init();
+  waves.forEach(wv => wv.draw(t * 0.002));
+  requestAnimationFrame(animate);
+}
+
+init();
+animate(0);
+</script>
+</body>
+</html>

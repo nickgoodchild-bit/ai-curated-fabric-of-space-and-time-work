@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fractal Wave Galaxy</title>
+<style>
+  body { margin: 0; background: black; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.9/dat.gui.min.js"></script>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+const settings = {
+  wavelength: 50,
+  frequency: 0.02,
+  amplitude: 20,
+  rotationSpeed: 0.002,
+  colorMode: 'technicolor'
+};
+
+const gui = new dat.GUI();
+gui.add(settings, 'wavelength', 10, 200);
+gui.add(settings, 'frequency', 0.001, 0.1);
+gui.add(settings, 'amplitude', 0, 100);
+gui.add(settings, 'rotationSpeed', -0.01, 0.01);
+gui.add(settings, 'colorMode', ['technicolor', 'nebula', 'cymatic']);
+
+function colorFromMode(i, t) {
+  if (settings.colorMode === 'technicolor') {
+    return `hsl(${(i * 10 + t * 50) % 360}, 100%, 50%)`;
+  } else if (settings.colorMode === 'nebula') {
+    return `hsl(${(Math.sin(t + i) * 180 + 180) % 360}, 80%, 60%)`;
+  } else if (settings.colorMode === 'cymatic') {
+    return `hsl(${(Math.sin(i * 0.1 + t) * 360) % 360}, 100%, 40%)`;
+  }
+}
+
+function drawWave(x1, y1, x2, y2, i, t) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const angle = Math.atan2(dy, dx);
+
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  for (let j = 0; j <= dist; j += 5) {
+    const offset = Math.sin(j / settings.wavelength + t * settings.frequency + i) * settings.amplitude;
+    const px = x1 + Math.cos(angle) * j + Math.cos(angle + Math.PI / 2) * offset;
+    const py = y1 + Math.sin(angle) * j + Math.sin(angle + Math.PI / 2) * offset;
+    ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = colorFromMode(i, t);
+  ctx.stroke();
+}
+
+function drawFractal(cx, cy, radius, depth, angleOffset, t, mirrored = false) {
+  if (depth <= 0) return;
+  const numCircles = 100;
+  for (let i = 0; i < numCircles; i++) {
+    const angle = (i / numCircles) * Math.PI * 2 + angleOffset;
+    const r = radius * (0.5 + 0.5 * Math.sin(t + i));
+    const x = cx + Math.cos(angle) * r * (mirrored ? -1 : 1);
+    const y = cy + Math.sin(angle) * r;
+    ctx.beginPath();
+    ctx.arc(x, y, radius / 10, 0, Math.PI * 2);
+    ctx.fillStyle = colorFromMode(i, t);
+    ctx.fill();
+
+    // Connect to mirrored fractal with wavy line
+    const mx = cx - (x - cx);
+    const my = y;
+    drawWave(x, y, mx, my, i, t);
+
+    // Recursive smaller fractals
+    drawFractal(x, y, radius * 0.5, depth - 1, angleOffset + t * settings.rotationSpeed, t, mirrored);
+  }
+}
+
+let time = 0;
+function animate() {
+  ctx.clearRect(0, 0, w, h);
+  time += 0.01;
+
+  // Background nebula effect
+  if (settings.colorMode === 'nebula') {
+    const grad = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/1.5);
+    grad.addColorStop(0, 'rgba(50,0,100,0.3)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.9)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Draw mirrored fractals rotating inward
+  drawFractal(w/2 - 200, h/2, 100, 2, time * settings.rotationSpeed, time, false);
+  drawFractal(w/2 + 200, h/2, 100, 2, -time * settings.rotationSpeed, time, true);
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>

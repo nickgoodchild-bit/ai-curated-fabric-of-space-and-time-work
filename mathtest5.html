@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technicolor Fractal Waves</title>
+<style>
+  body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+    font-family: sans-serif;
+    color: white;
+  }
+  #controls {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: rgba(0,0,0,0.6);
+    padding: 10px;
+    border-radius: 8px;
+  }
+  label { display: block; margin-top: 5px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="controls">
+  <label>Wavelength <input type="range" id="wavelength" min="10" max="200" value="50"></label>
+  <label>Frequency <input type="range" id="frequency" min="0.01" max="0.2" step="0.01" value="0.05"></label>
+  <label>Amplitude <input type="range" id="amplitude" min="1" max="100" value="20"></label>
+  <label>Color Mode
+    <select id="colorMode">
+      <option value="nebula">Nebula</option>
+      <option value="galaxy">Galaxy</option>
+      <option value="cymatic">Cymatic</option>
+    </select>
+  </label>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+const controls = {
+  wavelength: document.getElementById('wavelength'),
+  frequency: document.getElementById('frequency'),
+  amplitude: document.getElementById('amplitude'),
+  colorMode: document.getElementById('colorMode')
+};
+
+function colorFromMode(mode, t) {
+  if (mode === 'nebula') {
+    return `hsl(${(t*50)%360}, 80%, 60%)`;
+  } else if (mode === 'galaxy') {
+    return `hsl(${(t*100)%360}, 100%, 50%)`;
+  } else if (mode === 'cymatic') {
+    return `hsl(${(Math.sin(t)*180+180)%360}, 90%, 55%)`;
+  }
+  return 'white';
+}
+
+function drawFractal(cx, cy, radius, depth, rotation, mirrored=false) {
+  if (depth <= 0) return;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI*2);
+  ctx.strokeStyle = colorFromMode(controls.colorMode.value, depth*10);
+  ctx.stroke();
+
+  const angleStep = Math.PI * 2 / 5;
+  for (let i = 0; i < 5; i++) {
+    const angle = i * angleStep + rotation;
+    const nx = cx + Math.cos(angle) * radius * 0.5 * (mirrored ? -1 : 1);
+    const ny = cy + Math.sin(angle) * radius * 0.5;
+    drawFractal(nx, ny, radius * 0.5, depth - 1, rotation, mirrored);
+  }
+}
+
+function drawWavyLine(x1, y1, x2, y2, t) {
+  const wavelength = parseFloat(controls.wavelength.value);
+  const frequency = parseFloat(controls.frequency.value);
+  const amplitude = parseFloat(controls.amplitude.value);
+
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const steps = Math.floor(dist / 5);
+
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const progress = i / steps;
+    const px = x1 + dx * progress;
+    const py = y1 + dy * progress;
+    const offset = Math.sin(progress * wavelength + t * frequency * 100) * amplitude;
+    const perpX = -dy / dist;
+    const perpY = dx / dist;
+    ctx.lineTo(px + perpX * offset, py + perpY * offset);
+  }
+  ctx.stroke();
+}
+
+let time = 0;
+function animate() {
+  ctx.clearRect(0, 0, w, h);
+  time += 0.01;
+
+  const leftCenter = { x: w/4, y: h/2 };
+  const rightCenter = { x: 3*w/4, y: h/2 };
+
+  // Draw fractals
+  drawFractal(leftCenter.x, leftCenter.y, 100, 4, time, false);
+  drawFractal(rightCenter.x, rightCenter.y, 100, 4, -time, true);
+
+  // Draw wavy lines between fractals
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 100; i++) {
+    const ly = leftCenter.y + (i - 50) * 5;
+    const ry = rightCenter.y + (i - 50) * 5;
+    ctx.strokeStyle = colorFromMode(controls.colorMode.value, i + time*50);
+    drawWavyLine(leftCenter.x, ly, rightCenter.x, ry, time + i);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technicolor Mirrored Fractal Waves</title>
+<style>
+  body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="waveCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("waveCanvas");
+const ctx = canvas.getContext("2d");
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+canvas.width = width;
+canvas.height = height;
+
+// Handle resize
+window.addEventListener("resize", () => {
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = width;
+  canvas.height = height;
+});
+
+// Wave line configuration
+const waveCount = 100;
+const waves = [];
+
+// Create random wave parameters
+for (let i = 0; i < waveCount; i++) {
+  waves.push({
+    amplitude: Math.random() * 20 + 5, // wave height
+    frequency: Math.random() * 0.05 + 0.01, // wave frequency
+    phase: Math.random() * Math.PI * 2, // starting phase
+    color: `hsl(${Math.random() * 360}, 100%, 50%)`
+  });
+}
+
+// Fractal circle configuration
+const circleCount = 100;
+let angleLeft = 0;
+let angleRight = 0;
+const rotationSpeed = 0.002; // inward rotation speed
+
+function drawFractalCircleSet(cx, cy, radius, count, rotation) {
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + rotation;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWaveLine(x1, y1, x2, y2, wave) {
+  const segments = 50; // smoothness
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+
+  for (let i = 1; i <= segments; i++) {
+    const t = i / segments;
+    const baseX = x1 + (x2 - x1) * t;
+    const baseY = y1 + (y2 - y1) * t;
+
+    // Perpendicular vector for wave displacement
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    // Wave offset using sine and cosine
+    const waveOffset =
+      Math.sin(t * Math.PI * 2 * wave.frequency + wave.phase) * wave.amplitude +
+      Math.cos(t * Math.PI * 2 * wave.frequency + wave.phase) * (wave.amplitude / 2);
+
+    ctx.lineTo(baseX + nx * waveOffset, baseY + ny * waveOffset);
+  }
+
+  ctx.strokeStyle = wave.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function animate() {
+  ctx.clearRect(0, 0, width, height);
+
+  const leftCenterX = width / 4;
+  const rightCenterX = (width / 4) * 3;
+  const centerY = height / 2;
+  const radius = Math.min(width, height) / 4;
+
+  // Rotate inward
+  angleLeft += rotationSpeed;
+  angleRight -= rotationSpeed;
+
+  // Draw left fractal
+  ctx.fillStyle = "white";
+  drawFractalCircleSet(leftCenterX, centerY, radius, circleCount, angleLeft);
+
+  // Draw right fractal
+  ctx.fillStyle = "white";
+  drawFractalCircleSet(rightCenterX, centerY, radius, circleCount, angleRight);
+
+  // Draw connecting wavy lines
+  for (let i = 0; i < waveCount; i++) {
+    const leftAngle = (i / waveCount) * Math.PI * 2 + angleLeft;
+    const rightAngle = (i / waveCount) * Math.PI * 2 + angleRight;
+
+    const x1 = leftCenterX + Math.cos(leftAngle) * radius;
+    const y1 = centerY + Math.sin(leftAngle) * radius;
+    const x2 = rightCenterX + Math.cos(rightAngle) * radius;
+    const y2 = centerY + Math.sin(rightAngle) * radius;
+
+    drawWaveLine(x1, y1, x2, y2, waves[i]);
+
+    // Animate wave phase for motion
+    waves[i].phase += 0.05;
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>

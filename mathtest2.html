@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technicolor Fractal Waves</title>
+<style>
+  body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+    color: white;
+    font-family: sans-serif;
+  }
+  #controls {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: rgba(0,0,0,0.6);
+    padding: 10px;
+    border-radius: 8px;
+  }
+  label { display: block; margin-top: 5px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="controls">
+  <label>Amplitude: <input type="range" id="amp" min="1" max="100" value="30"></label>
+  <label>Frequency: <input type="range" id="freq" min="0.1" max="5" step="0.1" value="1"></label>
+  <label>Wavelength: <input type="range" id="wave" min="10" max="200" value="50"></label>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+// Control sliders
+const ampSlider = document.getElementById('amp');
+const freqSlider = document.getElementById('freq');
+const waveSlider = document.getElementById('wave');
+
+// Fractal parameters
+const numCircles = 100;
+let angleOffset = 0;
+
+// Generate fractal points
+function generateFractal(cx, cy, radius, inward = true) {
+  let points = [];
+  for (let i = 0; i < numCircles; i++) {
+    let angle = (i / numCircles) * Math.PI * 2 + angleOffset;
+    let r = radius * (1 - i / numCircles);
+    let x = cx + Math.cos(angle) * r;
+    let y = cy + Math.sin(angle) * r;
+    points.push({ x, y });
+  }
+  return points;
+}
+
+// Draw wavy line between two points
+function drawWaveLine(p1, p2, color, time) {
+  const segments = 50;
+  ctx.beginPath();
+  for (let i = 0; i <= segments; i++) {
+    let t = i / segments;
+    let x = p1.x + (p2.x - p1.x) * t;
+    let y = p1.y + (p2.y - p1.y) * t;
+    let wave = Math.sin(t * parseFloat(waveSlider.value) + time * parseFloat(freqSlider.value)) 
+               * parseFloat(ampSlider.value);
+    // Perpendicular offset
+    let dx = p2.y - p1.y;
+    let dy = p1.x - p2.x;
+    let len = Math.sqrt(dx*dx + dy*dy);
+    dx /= len; dy /= len;
+    x += dx * wave;
+    y += dy * wave;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+// Color generator
+function rainbowColor(i, total) {
+  let hue = (i / total) * 360;
+  return `hsl(${hue}, 100%, 50%)`;
+}
+
+// Animation loop
+function animate(time) {
+  ctx.clearRect(0, 0, w, h);
+  angleOffset += 0.002; // rotation speed
+
+  let leftFractal = generateFractal(w/4, h/2, 200, true);
+  let rightFractal = generateFractal(3*w/4, h/2, 200, false);
+
+  // Draw fractal circles
+  ctx.lineWidth = 1;
+  for (let i = 0; i < numCircles; i++) {
+    ctx.beginPath();
+    ctx.arc(leftFractal[i].x, leftFractal[i].y, 2, 0, Math.PI*2);
+    ctx.arc(rightFractal[i].x, rightFractal[i].y, 2, 0, Math.PI*2);
+    ctx.fillStyle = rainbowColor(i, numCircles);
+    ctx.fill();
+  }
+
+  // Connect with wavy lines
+  for (let i = 0; i < numCircles; i++) {
+    drawWaveLine(leftFractal[i], rightFractal[i], rainbowColor(i, numCircles), time/500);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate(0);
+</script>
+</body>
+</html>

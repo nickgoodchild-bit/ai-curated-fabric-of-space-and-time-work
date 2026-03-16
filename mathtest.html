@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Fractal Wave Visualization</title>
+<style>
+  body { margin: 0; background: black; overflow: hidden; color: white; }
+  #controls {
+    position: fixed; top: 10px; left: 10px; background: rgba(0,0,0,0.5);
+    padding: 10px; border-radius: 8px; font-family: sans-serif;
+  }
+  label { display: block; margin-top: 5px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="controls">
+  <label>Wavelength: <input type="range" id="wavelength" min="10" max="200" value="50"></label>
+  <label>Frequency: <input type="range" id="frequency" min="0.01" max="0.2" step="0.01" value="0.05"></label>
+  <label>Amplitude: <input type="range" id="amplitude" min="1" max="50" value="20"></label>
+  <label>Color Mode:
+    <select id="colorMode">
+      <option value="nebula">Nebula</option>
+      <option value="galaxy">Galaxy</option>
+      <option value="cymatic">Cymatic</option>
+    </select>
+  </label>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+const controls = {
+  wavelength: document.getElementById('wavelength'),
+  frequency: document.getElementById('frequency'),
+  amplitude: document.getElementById('amplitude'),
+  colorMode: document.getElementById('colorMode')
+};
+
+function colorFromMode(mode, t) {
+  if (mode === 'nebula') return `hsl(${(t*50)%360}, 80%, 60%)`;
+  if (mode === 'galaxy') return `hsl(${(t*100)%360}, 100%, 50%)`;
+  if (mode === 'cymatic') return `hsl(${(Math.sin(t)*180+180)%360}, 90%, 55%)`;
+  return 'white';
+}
+
+class Circle {
+  constructor(x, y, r, angleSpeed) {
+    this.x = x;
+    this.y = y;
+    this.r = r;
+    this.angle = Math.random() * Math.PI * 2;
+    this.angleSpeed = angleSpeed;
+  }
+  update(cx, cy) {
+    this.angle += this.angleSpeed;
+    const dx = this.x - cx;
+    const dy = this.y - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const rot = Math.atan2(dy, dx) + this.angleSpeed;
+    this.x = cx + Math.cos(rot) * dist;
+    this.y = cy + Math.sin(rot) * dist;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function createFractal(cx, cy, mirrored=false) {
+  const circles = [];
+  for (let i=0; i<100; i++) {
+    const angle = (i / 100) * Math.PI * 2;
+    const radius = 150 + i * 2;
+    const x = cx + Math.cos(angle) * radius * (mirrored ? -1 : 1);
+    const y = cy + Math.sin(angle) * radius;
+    circles.push(new Circle(x, y, 5, 0.002 + i*0.0001));
+  }
+  return circles;
+}
+
+const leftFractal = createFractal(w/4, h/2, false);
+const rightFractal = createFractal(3*w/4, h/2, true);
+
+function drawWaveLine(p1, p2, t) {
+  const segments = 50;
+  ctx.beginPath();
+  for (let i=0; i<=segments; i++) {
+    const progress = i / segments;
+    const x = p1.x + (p2.x - p1.x) * progress;
+    const y = p1.y + (p2.y - p1.y) * progress;
+    const waveX = Math.sin(progress * controls.wavelength.value + t * controls.frequency.value * 100) * controls.amplitude.value;
+    const waveY = Math.cos(progress * controls.wavelength.value + t * controls.frequency.value * 100) * controls.amplitude.value;
+    ctx.lineTo(x + waveX, y + waveY);
+  }
+  ctx.stroke();
+}
+
+let time = 0;
+function animate() {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = 'black';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = w/2, cy = h/2;
+  ctx.fillStyle = 'white';
+  ctx.strokeStyle = 'white';
+
+  leftFractal.forEach(c => c.update(cx, cy));
+  rightFractal.forEach(c => c.update(cx, cy));
+
+  for (let i=0; i<leftFractal.length; i++) {
+    ctx.strokeStyle = colorFromMode(controls.colorMode.value, time + i);
+    drawWaveLine(leftFractal[i], rightFractal[i], time);
+  }
+
+  ctx.fillStyle = 'white';
+  leftFractal.forEach(c => c.draw());
+  rightFractal.forEach(c => c.draw());
+
+  time += 0.02;
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>

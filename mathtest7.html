@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technicolor Fractal Waves</title>
+<style>
+  body { margin: 0; background: black; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.9/dat.gui.min.js"></script>
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+let w = window.innerWidth, h = window.innerHeight;
+canvas.width = w; canvas.height = h;
+
+// GUI controls
+const settings = {
+  amplitude: 20,
+  wavelength: 100,
+  frequency: 0.02,
+  rotationSpeed: 0.01,
+  colorMode: "nebula"
+};
+const gui = new dat.GUI();
+gui.add(settings, "amplitude", 1, 100);
+gui.add(settings, "wavelength", 20, 300);
+gui.add(settings, "frequency", 0.001, 0.1);
+gui.add(settings, "rotationSpeed", -0.05, 0.05);
+gui.add(settings, "colorMode", ["nebula", "galaxy", "cymatic"]);
+
+// Fractal data
+const numCircles = 100;
+let angle = 0;
+
+// Generate fractal circles
+function generateFractal(originX, originY, mirrored=false) {
+  const circles = [];
+  for (let i = 0; i < numCircles; i++) {
+    const radius = (i + 1) * 5;
+    const x = originX + Math.cos(i * 0.1) * radius;
+    const y = originY + Math.sin(i * 0.1) * radius;
+    circles.push({ x, y, r: 5 + Math.sin(i) * 3 });
+  }
+  return circles;
+}
+
+// Color modes
+function getColor(i) {
+  if (settings.colorMode === "nebula") {
+    return `hsl(${(i * 5 + angle * 50) % 360}, 80%, 60%)`;
+  } else if (settings.colorMode === "galaxy") {
+    return `rgb(${(Math.sin(i*0.1+angle)*127+128)|0}, ${(Math.cos(i*0.2+angle)*127+128)|0}, 255)`;
+  } else {
+    return `hsl(${(i * 10) % 360}, 100%, 50%)`;
+  }
+}
+
+// Draw wavy line between two points
+function drawWaveLine(x1, y1, x2, y2, i) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const steps = Math.floor(dist / 5);
+  ctx.beginPath();
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    const px = x1 + dx * t;
+    const py = y1 + dy * t;
+    const offset = Math.sin(t * settings.wavelength + angle * settings.frequency * 100 + i) * settings.amplitude;
+    const nx = px + offset * (dy / dist);
+    const ny = py - offset * (dx / dist);
+    if (s === 0) ctx.moveTo(nx, ny);
+    else ctx.lineTo(nx, ny);
+  }
+  ctx.strokeStyle = getColor(i);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, w, h);
+  angle += settings.rotationSpeed;
+
+  const leftFractal = generateFractal(w/2 - 300, h/2);
+  const rightFractal = generateFractal(w/2 + 300, h/2, true);
+
+  // Rotate inward
+  leftFractal.forEach(c => {
+    const dx = c.x - w/2;
+    const dy = c.y - h/2;
+    const r = Math.sqrt(dx*dx + dy*dy);
+    const a = Math.atan2(dy, dx) + settings.rotationSpeed;
+    c.x = w/2 + Math.cos(a) * r;
+    c.y = h/2 + Math.sin(a) * r;
+  });
+  rightFractal.forEach(c => {
+    const dx = c.x - w/2;
+    const dy = c.y - h/2;
+    const r = Math.sqrt(dx*dx + dy*dy);
+    const a = Math.atan2(dy, dx) - settings.rotationSpeed;
+    c.x = w/2 + Math.cos(a) * r;
+    c.y = h/2 + Math.sin(a) * r;
+  });
+
+  // Draw fractals and wave connections
+  for (let i = 0; i < numCircles; i++) {
+    ctx.fillStyle = getColor(i);
+    ctx.beginPath();
+    ctx.arc(leftFractal[i].x, leftFractal[i].y, leftFractal[i].r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(rightFractal[i].x, rightFractal[i].y, rightFractal[i].r, 0, Math.PI*2);
+    ctx.fill();
+    drawWaveLine(leftFractal[i].x, leftFractal[i].y, rightFractal[i].x, rightFractal[i].y, i);
+  }
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+window.addEventListener("resize", () => {
+  w = window.innerWidth; h = window.innerHeight;
+  canvas.width = w; canvas.height = h;
+});
+</script>
+</body>
+</html>

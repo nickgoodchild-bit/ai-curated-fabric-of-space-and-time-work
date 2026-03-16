@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technicolor Fractal Waves</title>
+<style>
+  body { margin: 0; background: black; overflow: hidden; color: white; }
+  #controls {
+    position: fixed; top: 10px; left: 10px; background: rgba(0,0,0,0.5);
+    padding: 10px; border-radius: 8px; font-family: sans-serif;
+  }
+  label { display: block; margin-top: 5px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="controls">
+  <label>Wavelength: <input type="range" id="wavelength" min="5" max="200" value="50"></label>
+  <label>Frequency: <input type="range" id="frequency" min="0.1" max="5" step="0.1" value="1"></label>
+  <label>Amplitude: <input type="range" id="amplitude" min="1" max="100" value="20"></label>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+// Controls
+const wavelengthSlider = document.getElementById('wavelength');
+const frequencySlider = document.getElementById('frequency');
+const amplitudeSlider = document.getElementById('amplitude');
+
+let wavelength = +wavelengthSlider.value;
+let frequency = +frequencySlider.value;
+let amplitude = +amplitudeSlider.value;
+
+[wavelengthSlider, frequencySlider, amplitudeSlider].forEach(slider => {
+  slider.addEventListener('input', () => {
+    wavelength = +wavelengthSlider.value;
+    frequency = +frequencySlider.value;
+    amplitude = +amplitudeSlider.value;
+  });
+});
+
+// Fractal parameters
+const numCircles = 100;
+let angle = 0;
+
+// Generate random colors
+function rainbowColor(t) {
+  const r = Math.sin(t) * 127 + 128;
+  const g = Math.sin(t + 2) * 127 + 128;
+  const b = Math.sin(t + 4) * 127 + 128;
+  return `rgb(${r|0},${g|0},${b|0})`;
+}
+
+// Draw sine wave between two points
+function drawWaveLine(x1, y1, x2, y2, t) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const steps = Math.max(10, Math.floor(dist / 5));
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const progress = i / steps;
+    const px = x1 + dx * progress;
+    const py = y1 + dy * progress;
+    const offset = Math.sin(progress * dist / wavelength + t * frequency) * amplitude;
+    const perpX = -dy / dist;
+    const perpY = dx / dist;
+    const wx = px + perpX * offset;
+    const wy = py + perpY * offset;
+    if (i === 0) ctx.moveTo(wx, wy);
+    else ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+}
+
+// Draw mirrored fractals
+function drawFractals(t) {
+  const centerX = w / 2;
+  const centerY = h / 2;
+  const radiusStep = Math.min(w, h) / (numCircles * 2);
+
+  for (let i = 0; i < numCircles; i++) {
+    const radius = radiusStep * (i + 1);
+    const angleOffset = angle + i * 0.1;
+    const x1 = centerX - Math.cos(angleOffset) * radius;
+    const y1 = centerY - Math.sin(angleOffset) * radius;
+    const x2 = centerX + Math.cos(angleOffset) * radius;
+    const y2 = centerY + Math.sin(angleOffset) * radius;
+
+    ctx.strokeStyle = rainbowColor(t + i * 0.1);
+    drawWaveLine(x1, y1, x2, y2, t);
+
+    // Draw circles
+    ctx.beginPath();
+    ctx.arc(x1, y1, 3, 0, Math.PI * 2);
+    ctx.arc(x2, y2, 3, 0, Math.PI * 2);
+    ctx.fillStyle = rainbowColor(t + i * 0.1);
+    ctx.fill();
+  }
+}
+
+function animate(t) {
+  ctx.clearRect(0, 0, w, h);
+  angle += 0.01; // inward rotation
+  drawFractals(t * 0.002);
+  requestAnimationFrame(animate);
+}
+
+animate(0);
+</script>
+</body>
+</html>
